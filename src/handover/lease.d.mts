@@ -10,3 +10,5 @@ export function tryAcquire(r2: R2, me: string, o: { staleMs: number; requestTtlM
 export function heartbeat(r2: R2, me: string, patch?: { lastSnapshotId?: string; lastSnapshotAt?: string }): Promise<{ lost: true; lease: Lease | null } | { lost: false; yieldTo: string | null; lease: Lease }>;
 export function release(r2: R2, me: string, patch?: { lastSnapshotId?: string; lastSnapshotAt?: string }): Promise<boolean>;
 export function requestHandover(r2: R2, to: string): Promise<Lease>;
+export function writeStandby(r2: R2, me: string): Promise<void>;
+export function readStandby(r2: R2, who: string): Promise<{ ageMs: number } | null>;

@@ -154,3 +154,19 @@ export async function requestHandover(r2, to) {
   }
   throw new Error('Could not write the handover request after 5 attempts');
 }
+
+/**
+ * "I am up and waiting for my turn" marker. A side that is standing by at its gate refreshes this every poll, so the
+ * dashboard can start the other side first and only ask for the handover once that side is really there.
+ * @param {R2} r2 @param {string} me
+ */
+export async function writeStandby(r2, me) {
+  await r2.put(`handover/standby/${me}.json`, JSON.stringify({ side: me, at: iso() }), { contentType: 'application/octet-stream' });
+}
+
+/** @param {R2} r2 @param {string} who @returns {Promise<{ageMs:number}|null>} */
+export async function readStandby(r2, who) {
+  const obj = await r2.get(`handover/standby/${who}.json`);
+  if (!obj) return null;
+  return { ageMs: Date.now() - Date.parse(JSON.parse(obj.body.toString('utf8')).at) };
+}

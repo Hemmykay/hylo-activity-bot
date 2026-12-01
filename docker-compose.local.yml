@@ -16,4 +16,5 @@ services:
     environment:
       DATABASE_URL: ${LOCAL_DATABASE_URL}
       HANDOVER_HOLDER: mac
+      HANDOVER_AUTO_REQUEST: "0" # the dashboard asks for the lease once this side is up and waiting
       NODE_ENV: production

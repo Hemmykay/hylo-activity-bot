@@ -168,4 +168,15 @@ most of that gap. A side that finds its marker taken stops at once and does **no
 
 Before shutting the laptop: press **Hand back to Dokploy** and wait for "dokploy is running". If you forget, Dokploy
 takes over by itself ~5 minutes after the laptop goes quiet.
-The Dokploy bot stays up as a near-idle standby while the Mac runs (no Discord login, one R2 request every 15 s).
+With the Dokploy API configured, **Run on this Mac** builds the Mac image first (Dokploy keeps running), starts the Mac
+bot waiting its turn, and only then asks Dokploy to hand over; once the Mac is running it **stops the whole Dokploy
+stack** so it uses no compute. **Hand back to Dokploy** starts the stack, waits until its bot is ready, then asks the
+Mac to hand back and removes the Mac container. A **Stop Dokploy stack** button appears when the Mac is running and
+Dokploy still is. While the stack is stopped there is no automatic takeover if the laptop dies: open the dashboard and
+press **Hand back to Dokploy** (it also works when the Mac has gone quiet).
+Without the Dokploy API settings the Dokploy bot simply stays up as a near-idle standby (no Discord login).
+
+Dokploy API settings (in `.env.local`, never committed): `DOKPLOY_URL=https://<your dokploy host>`,
+`DOKPLOY_API_KEY=<key from Dokploy → Settings → Profile → API/CLI>`, optionally `DOKPLOY_COMPOSE_ID` (otherwise the
+only compose service whose name contains "hylo" is used). Note: a push to master makes Dokploy redeploy, which starts a
+stopped stack again; its bot just waits at the gate while the Mac holds the lease.

@@ -103,6 +103,7 @@ const envSchema = z.object({
   // Off unless HANDOVER_HOLDER is set. See src/handover/handover.service.ts.
   HANDOVER_HOLDER: z.string().optional(), // this side's name, e.g. 'dokploy' or 'mac'
   HANDOVER_PRIMARY: z.string().default('dokploy'), // the side that runs by default; every other side asks for the lease on start
+  HANDOVER_AUTO_REQUEST: z.string().default('1'), // '0' = a waiting non-primary side does not ask for the lease itself (the dashboard decides when)
   HANDOVER_SNAPSHOT_MINUTES: z.coerce.number().min(1).default(15),
   HANDOVER_STALE_MINUTES: z.coerce.number().min(0.05).default(5),
   R2_ACCOUNT_ID: z.string().optional(),
@@ -270,6 +271,7 @@ function loadConfig() {
     handover: {
       holder: env.HANDOVER_HOLDER || null,
       primary: env.HANDOVER_PRIMARY,
+      autoRequest: env.HANDOVER_AUTO_REQUEST !== '0',
       snapshotMs: env.HANDOVER_SNAPSHOT_MINUTES * 60_000,
       staleMs: env.HANDOVER_STALE_MINUTES * 60_000,
       r2: {

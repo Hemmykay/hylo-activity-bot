@@ -17,7 +17,7 @@
 import { config } from '@/config/index.js';
 import { createLogger } from '@/lib/logger.js';
 import { createR2, type R2 } from './r2-client.mjs';
-import { tryAcquire, heartbeat, release, requestHandover } from './lease.mjs';
+import { tryAcquire, heartbeat, release, requestHandover, writeStandby } from './lease.mjs';
 import { buildSnapshot, restoreSnapshot, getLocalSnapshotId, SnapshotIncompatible } from './snapshot.js';
 
 const logger = createLogger('handover');
@@ -85,7 +85,7 @@ export async function startHandover(hooks: Hooks): Promise<HandoverSession | nul
   if (!me) return null;
   const r2 = makeR2();
   const { staleMs } = config.handover;
-  const asker = me !== config.handover.primary;
+  const asker = me !== config.handover.primary && config.handover.autoRequest;
 
   // ── 1. gate ────────────────────────────────────────────────────────────────
   let lastReason = '';
@@ -105,6 +105,7 @@ export async function startHandover(hooks: Hooks): Promise<HandoverSession | nul
       acquiredLease = res.lease;
       break;
     }
+    writeStandby(r2, me).catch(() => undefined); // tells the dashboard this side is up and waiting
     if (asker && res.lease.state === 'running' && res.lease.nextHolder !== me) {
       try {
         await requestHandover(r2, me);
