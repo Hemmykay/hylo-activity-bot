@@ -75,7 +75,9 @@ export function createR2(cfg) {
     const qs = o.query ? `?${new URLSearchParams(o.query).toString().replace(/\+/g, '%20')}` : '';
     const res = await fetch(`${url.origin}${path.split('/').map(encodeSegment).join('/')}${qs}`, {
       method,
-      headers: { ...headers, ...(o.headers ?? {}) },
+      // identity: R2 hands out *weak* ETags for compressed responses, and a weak ETag can never satisfy If-Match —
+      // which would silently break every compare-and-swap write.
+      headers: { ...headers, 'accept-encoding': 'identity', ...(o.headers ?? {}) },
       ...(o.body !== undefined ? { body: o.body } : {}),
       signal: AbortSignal.timeout(timeoutMs),
     });

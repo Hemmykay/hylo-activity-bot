@@ -33,7 +33,7 @@ export async function readLease(r2) {
 /** @param {R2} r2 @param {Lease} lease @param {string|null} etag */
 async function writeLease(r2, lease, etag) {
   const body = JSON.stringify(lease);
-  return r2.put(LEASE_KEY, body, { contentType: 'application/json', ...(etag ? { ifMatch: etag } : { ifNoneMatch: '*' }) });
+  return r2.put(LEASE_KEY, body, { contentType: 'application/octet-stream', ...(etag ? { ifMatch: etag } : { ifNoneMatch: '*' }) });
 }
 
 /** @param {Lease} lease @param {number} staleMs */
