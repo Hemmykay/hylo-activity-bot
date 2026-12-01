@@ -88,7 +88,10 @@ async function composeId() {
   if (composeIdCache) return composeIdCache;
   const projects = await dokploy('GET', 'project.all');
   /** @type {Array<{composeId:string,name:string,appName?:string}>} */
-  const all = (Array.isArray(projects) ? projects : []).flatMap((p) => p.compose ?? p.composes ?? []);
+  const all = (Array.isArray(projects) ? projects : []).flatMap((p) => [
+    ...(p.compose ?? p.composes ?? []),
+    ...(p.environments ?? []).flatMap((e) => e.compose ?? e.composes ?? []),
+  ]);
   const hits = all.filter((c) => /hylo/i.test(`${c.name} ${c.appName ?? ''}`));
   if (hits.length !== 1) throw new Error(`Set DOKPLOY_COMPOSE_ID in .env.local — found ${hits.length} compose services matching "hylo" (${all.map((c) => c.name).join(', ') || 'none'})`);
   composeIdCache = hits[0].composeId;
