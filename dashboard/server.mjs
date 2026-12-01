@@ -100,9 +100,13 @@ const server = http.createServer(async (req, res) => {
       if (req.headers['x-dashboard'] !== '1') return send(res, 403, { error: 'bad request origin' });
       if (url.pathname === '/api/go-local') {
         const s = await status();
+        // Slow work first, while the current side keeps running: build the image. Only then ask it to hand over,
+        // so the time with no bot running is just a container start, not a build.
+        const built = await docker(['build']);
+        if (!built.ok) return send(res, 500, { ok: false, message: `Build failed — nothing was changed, the current side is still running:\n${built.out}`, before: s.mode });
         await requestHandover(r2(), LOCAL_SIDE);
-        const up = await docker(['up', '-d', '--build']); // the local bot waits at its gate until Dokploy has released
-        return send(res, up.ok ? 200 : 500, { ok: up.ok, message: up.ok ? 'Local bot is starting; Dokploy will hand over within a minute.' : `Could not start the local container:\n${up.out}`, before: s.mode });
+        const up = await docker(['up', '-d']); // the local bot waits at its gate until the other side has released
+        return send(res, up.ok ? 200 : 500, { ok: up.ok, message: up.ok ? 'Image built. Handing over now — the other side stops, uploads its data, and this Mac takes over within a minute.' : `Could not start the local container:\n${up.out}`, before: s.mode });
       }
       if (url.pathname === '/api/hand-back') {
         await requestHandover(r2(), PRIMARY_SIDE);
