@@ -150,8 +150,7 @@ Nothing is lost; the bot degrades and then catches up:
 ## Running on a second machine (Dokploy ⇄ your Mac)
 
 The bot must run on exactly **one** side at a time. The two sides share nothing but a Cloudflare R2 bucket:
-a small "who is running" marker (`handover/lease.json`) and a data snapshot (`handover/latest.json.gz`, plus the
-last 30 under `handover/backups/`). Each side keeps its own Postgres. Handover is off unless `HANDOVER_HOLDER` is set.
+a small "who is running" marker (`handover/lease.json`) and a single data snapshot (`handover/latest.json.gz`, overwritten on every upload so R2 never holds more than one copy; hard cap 200 MB). Each side keeps its own Postgres. Handover is off unless `HANDOVER_HOLDER` is set.
 
 How a switch works: the dashboard writes "mac should run next" into the marker → the Dokploy bot sees it within a
 minute, stops, uploads a final snapshot, releases → the Mac bot loads that snapshot into its database and starts.

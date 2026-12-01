@@ -23,8 +23,9 @@ import { buildSnapshot, restoreSnapshot, getLocalSnapshotId, SnapshotIncompatibl
 const logger = createLogger('handover');
 
 const LATEST_KEY = 'handover/latest.json.gz';
-const BACKUP_PREFIX = 'handover/backups/';
-const BACKUPS_KEPT = 30;
+const OLD_BACKUP_PREFIX = 'handover/backups/'; // earlier versions kept copies here; now only the latest snapshot is kept
+// Hard ceiling on what we put in R2 (the bucket is budgeted at 1 GB in total; a snapshot is normally well under 1 MB).
+const MAX_SNAPSHOT_BYTES = 200 * 1024 * 1024;
 // The env overrides exist for the handover tests (seconds instead of minutes); production uses the defaults.
 const HEARTBEAT_MS = Number(process.env['HANDOVER_HEARTBEAT_MS']) || 60_000;
 const GATE_POLL_MS = Number(process.env['HANDOVER_GATE_POLL_MS']) || 15_000;
@@ -57,15 +58,20 @@ function makeR2(): R2 {
   });
 }
 
+/**
+ * Uploads the snapshot over the previous one: `latest.json.gz` is overwritten, so R2 only ever holds one copy.
+ * Refuses (and keeps the previous snapshot) if the new one is implausibly large.
+ */
 async function uploadSnapshot(r2: R2, me: string): Promise<{ id: string; createdAt: string }> {
   const snap = await buildSnapshot(me);
+  if (snap.bytes.length > MAX_SNAPSHOT_BYTES) {
+    throw new Error(`Snapshot is ${(snap.bytes.length / 1048576).toFixed(0)} MB, over the ${MAX_SNAPSHOT_BYTES / 1048576} MB limit — not uploaded`);
+  }
   await r2.put(LATEST_KEY, snap.bytes, { contentType: 'application/gzip' });
-  await r2.put(`${BACKUP_PREFIX}${snap.createdAt.replace(/[:.]/g, '-')}-${snap.id}.json.gz`, snap.bytes, { contentType: 'application/gzip' });
   try {
-    const keys = (await r2.list(BACKUP_PREFIX)).sort();
-    for (const key of keys.slice(0, Math.max(0, keys.length - BACKUPS_KEPT))) await r2.delete(key);
+    for (const key of await r2.list(OLD_BACKUP_PREFIX)) await r2.delete(key); // clear anything older versions left behind
   } catch (err) {
-    logger.warn({ err }, 'Backup pruning failed — harmless');
+    logger.warn({ err }, 'Clearing old snapshots failed — harmless');
   }
   return { id: snap.id, createdAt: snap.createdAt };
 }
