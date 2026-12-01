@@ -99,6 +99,18 @@ const envSchema = z.object({
   // X regardless (see postDailySummary), since there's nothing to compare.
   TWITTER_MIN_NET_USD: z.coerce.number().min(0).default(0),
 
+  // ─── Handover (run on Dokploy OR on a second machine, never both) ──────────
+  // Off unless HANDOVER_HOLDER is set. See src/handover/handover.service.ts.
+  HANDOVER_HOLDER: z.string().optional(), // this side's name, e.g. 'dokploy' or 'mac'
+  HANDOVER_PRIMARY: z.string().default('dokploy'), // the side that runs by default; every other side asks for the lease on start
+  HANDOVER_SNAPSHOT_MINUTES: z.coerce.number().min(1).default(15),
+  HANDOVER_STALE_MINUTES: z.coerce.number().min(0.05).default(5),
+  R2_ACCOUNT_ID: z.string().optional(),
+  R2_ACCESS_KEY_ID: z.string().optional(),
+  R2_SECRET_ACCESS_KEY: z.string().optional(),
+  R2_BUCKET: z.string().optional(),
+  R2_ENDPOINT: z.string().optional(), // tests only
+
   // ─── Dev alerts ──────────────────────────────────────────────────────────
   // Discord user ID that receives dev-attention DMs (handshake/network
   // faults, shard disconnects, RPC exhaustion, ticker login failures).
@@ -254,6 +266,19 @@ function loadConfig() {
       accessToken: env.TWITTER_ACCESS_TOKEN ?? '',
       accessTokenSecret: env.TWITTER_ACCESS_TOKEN_SECRET ?? '',
       minNetUsd: env.TWITTER_MIN_NET_USD,
+    },
+    handover: {
+      holder: env.HANDOVER_HOLDER || null,
+      primary: env.HANDOVER_PRIMARY,
+      snapshotMs: env.HANDOVER_SNAPSHOT_MINUTES * 60_000,
+      staleMs: env.HANDOVER_STALE_MINUTES * 60_000,
+      r2: {
+        accountId: env.R2_ACCOUNT_ID ?? '',
+        accessKeyId: env.R2_ACCESS_KEY_ID ?? '',
+        secretAccessKey: env.R2_SECRET_ACCESS_KEY ?? '',
+        bucket: env.R2_BUCKET ?? '',
+        endpoint: env.R2_ENDPOINT || null,
+      },
     },
     devAlert: {
       userId: env.DEV_ALERT_USER_ID || '517751601658724362',

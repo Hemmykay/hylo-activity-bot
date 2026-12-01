@@ -21,7 +21,8 @@
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",
     "format": "prettier --write \"src/**/*.ts\" \"prisma/**/*.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dashboard": "node dashboard/server.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
