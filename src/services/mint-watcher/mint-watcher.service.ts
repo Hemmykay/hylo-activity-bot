@@ -580,7 +580,7 @@ const FEED_PAGE_LIMIT = 100;
  * is logged loudly rather than silently skipped.
  */
 const FEED_BACKFILL_MAX_PAGES = 40;
-const FEED_CHASE_DELAY_MS = 250; // the API rate-limits bursts — pace the paging
+const FEED_CHASE_DELAY_MS = 750; // the API rate-limits bursts — pace the paging
 const FEED_STALE_PROBE_MS = 10 * 60_000;
 const FEED_MAX_CHAIN_LAG_MS = 10 * 60_000;
 const FEED_SEEN_CAP = 5_000;
@@ -967,7 +967,10 @@ function fmtUsdCompact(n: number): string {
   return `${sign}$${Math.round(abs).toLocaleString('en-US')}`;
 }
 
-const RECONCILE_MAX_PAGES = 90;
+// Once a day, ~30 pages: bigger pages and a slow pace keep this to roughly one request every 1.5 s so it can never look like a burst.
+const RECONCILE_MAX_PAGES = 60;
+const RECONCILE_PAGE_LIMIT = 200;
+const RECONCILE_DELAY_MS = 1_500;
 
 /**
  * Just before the daily summary: re-read the whole window from the Hylo feed and record any
@@ -984,8 +987,8 @@ async function reconcileLedgerFromFeed(): Promise<void> {
     let cursor: string | undefined;
     let pages = 0;
     for (; pages < RECONCILE_MAX_PAGES; pages++) {
-      if (pages > 0) await sleep(FEED_CHASE_DELAY_MS);
-      const page = await getActivityPage(cursor ? { limit: FEED_PAGE_LIMIT, before: cursor } : { limit: FEED_PAGE_LIMIT });
+      if (pages > 0) await sleep(RECONCILE_DELAY_MS);
+      const page = await getActivityPage(cursor ? { limit: RECONCILE_PAGE_LIMIT, before: cursor } : { limit: RECONCILE_PAGE_LIMIT });
       if (!page.ok) {
         logger.warn({ pages, error: page.error }, 'Daily reconcile: feed unavailable — summarising the ledger as it stands');
         return;
