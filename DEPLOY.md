@@ -146,3 +146,27 @@ Nothing is lost; the bot degrades and then catches up:
 - Pool watch: reads the pools on-chain when market-state is unavailable
   (`Pool watch reading pools on-chain`); it only goes "blind" if RPC fails too.
 - Prices: market-state first, on-chain formulas second (as before).
+
+## Running on a second machine (Dokploy ⇄ your Mac)
+
+The bot must run on exactly **one** side at a time. The two sides share nothing but a Cloudflare R2 bucket:
+a small "who is running" marker (`handover/lease.json`) and a data snapshot (`handover/latest.json.gz`, plus the
+last 30 under `handover/backups/`). Each side keeps its own Postgres. Handover is off unless `HANDOVER_HOLDER` is set.
+
+How a switch works: the dashboard writes "mac should run next" into the marker → the Dokploy bot sees it within a
+minute, stops, uploads a final snapshot, releases → the Mac bot loads that snapshot into its database and starts.
+"Hand back" is the same in reverse. If a side dies without releasing, the other takes over once the heartbeat is
+5 minutes stale, from the last periodic snapshot (≤15 min old); the Hylo feed replay and the daily reconcile fill
+most of that gap. A side that finds its marker taken stops at once and does **not** upload (its data is the stale copy).
+
+### One-time setup
+1. Cloudflare → R2 → create a bucket (e.g. `hylo-bot-handover`) and an API token with *Object Read & Write* on it.
+2. Dokploy env: `HANDOVER_HOLDER=dokploy`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`;
+   redeploy. The bot takes the marker and uploads a first snapshot.
+3. Mac: `createdb hylo_live` in Postgres.app; copy every bot variable from Dokploy's Environment tab into `.env.local`
+   (gitignored) and add the R2 values plus `LOCAL_DATABASE_URL=postgresql://<you>@host.docker.internal:5432/hylo_live`.
+4. `npm run dashboard` → http://127.0.0.1:4747 — **Run on this Mac** / **Hand back to Dokploy**.
+
+Before shutting the laptop: press **Hand back to Dokploy** and wait for "dokploy is running". If you forget, Dokploy
+takes over by itself ~5 minutes after the laptop goes quiet.
+The Dokploy bot stays up as a near-idle standby while the Mac runs (no Discord login, one R2 request every 15 s).

@@ -1,0 +1,19 @@
+# The bot on a second machine (the owner's Mac), using that machine's own Postgres.
+# Started and stopped by the dashboard (dashboard/server.mjs) — normally you never run this by hand.
+#   docker compose -f docker-compose.local.yml --env-file .env.local up -d --build
+#
+# .env.local holds every variable docker-compose.yml lists for the bot, plus:
+#   HANDOVER_HOLDER=mac
+#   R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET
+#   LOCAL_DATABASE_URL=postgresql://<you>@host.docker.internal:5432/hylo_live   (a dedicated database)
+services:
+  bot:
+    build: .
+    # No auto-restart: after a hand-back the bot exits on purpose and must stay down.
+    restart: "no"
+    stop_grace_period: 90s
+    env_file: .env.local
+    environment:
+      DATABASE_URL: ${LOCAL_DATABASE_URL}
+      HANDOVER_HOLDER: mac
+      NODE_ENV: production

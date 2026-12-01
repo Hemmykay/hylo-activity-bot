@@ -24,6 +24,8 @@ services:
   bot:
     build: .
     restart: unless-stopped
+    # A clean stop/hand-over uploads a final data snapshot before exiting — give it time (Docker's default is 10s).
+    stop_grace_period: 90s
     depends_on:
       db:
         condition: service_healthy
@@ -66,6 +68,12 @@ services:
       TWITTER_ACCESS_TOKEN_SECRET: ${TWITTER_ACCESS_TOKEN_SECRET}
       TWITTER_MIN_NET_USD: ${TWITTER_MIN_NET_USD}
       LOG_LEVEL: ${LOG_LEVEL}
+      # Handover (optional, off while HANDOVER_HOLDER is empty): see DEPLOY.md "Running on a second machine".
+      HANDOVER_HOLDER: ${HANDOVER_HOLDER:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
       NODE_ENV: production
 
 volumes:

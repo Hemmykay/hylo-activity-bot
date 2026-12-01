@@ -10,6 +10,7 @@ import { startMintWatcher } from './services/mint-watcher/mint-watcher.service.j
 import { startPriceTickers, stopPriceTickers } from './services/price-ticker/price-ticker.service.js';
 import { startPoolWatch, stopPoolWatch } from './services/pool-watch/pool-watch.service.js';
 import { setDevAlertClient, notifyDevError } from './services/dev-alert/dev-alert.service.js';
+import { startHandover, type HandoverSession } from './handover/handover.service.js';
 
 const logger = createLogger('main');
 
@@ -43,6 +44,8 @@ async function loginWithRetry(token: string): Promise<void> {
   }
 }
 
+let handover: HandoverSession | null = null;
+
 async function main() {
   logger.info(
     { chain: config.ai.providerChain.join(' → '), env: config.app.nodeEnv },
@@ -57,6 +60,12 @@ async function main() {
     logger.fatal({ err }, 'Failed to connect to database');
     process.exit(1);
   }
+
+  // 1b. Handover (optional): wait until this side may run, and bring the database up to date from the other side's snapshot.
+  handover = await startHandover({
+    onYield: () => { void shutdown('handover'); },
+    onLost: () => { handover = null; void shutdown('handover-lost'); },
+  });
 
   // 2. Confirm AI providers are initialised
   logger.info({ chain: aiService.chainDescription }, 'AI providers ready');
@@ -91,6 +100,7 @@ async function shutdown(signal: string) {
   stopPoolWatch();
   await stopPriceTickers();
   await client.destroy();
+  if (handover) await handover.finalize(); // bot has stopped writing: final snapshot, then hand the lease on
   await prisma.$disconnect();
   process.exit(0);
 }
