@@ -69,14 +69,14 @@ const dokployConfigured = Boolean(DOKPLOY_URL && DOKPLOY_KEY);
 let composeIdCache = env['DOKPLOY_COMPOSE_ID'] || null;
 
 /** @param {'GET'|'POST'} method @param {string} endpoint @param {Record<string,unknown>} [payload] */
-async function dokploy(method, endpoint, payload) {
+async function dokploy(method, endpoint, payload, timeoutMs = 30_000) {
   const url = new URL(`${DOKPLOY_URL}/api/${endpoint}`);
   if (method === 'GET' && payload) for (const [k, v] of Object.entries(payload)) url.searchParams.set(k, String(v));
   const res = await fetch(url, {
     method,
     headers: { 'x-api-key': DOKPLOY_KEY, accept: 'application/json', ...(method === 'POST' ? { 'content-type': 'application/json' } : {}) },
     ...(method === 'POST' ? { body: JSON.stringify(payload ?? {}) } : {}),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`Dokploy ${endpoint} → HTTP ${res.status} ${text.slice(0, 200)}`);
@@ -108,6 +108,23 @@ async function dokployState() {
   } catch (err) {
     return `unreachable (${String(err instanceof Error ? err.message : err).slice(0, 80)})`;
   }
+}
+
+
+/** Start/stop the stack. Dokploy answers only after docker finishes (a stop waits out the bot's 90 s grace), so give it
+ *  minutes, and if the call still times out judge by the stack's real state instead of failing. */
+async function dokployPower(action /* 'start'|'stop' */) {
+  const want = action === 'stop' ? 'stopped' : 'running';
+  try {
+    await dokploy('POST', `compose.${action}`, { composeId: await composeId() }, 240_000);
+  } catch (err) {
+    if (!/timeout|aborted/i.test(String(err))) throw err;
+  }
+  for (let i = 0; i < 40; i++) {
+    if ((await dokployState()) === want) return;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  throw new Error(`Dokploy stack did not become ${want} within 5 minutes`);
 }
 
 // ── Jobs: a switch is several slow steps; the page shows them as they happen ───────────────────────────────────────
@@ -164,7 +181,7 @@ function goLocalJob() {
     step(3, 'doing'); await requestHandover(r2(), LOCAL_SIDE); step(3, 'done');
     step(4, 'doing'); await waitFor(holderIs(LOCAL_SIDE), 240_000, 'the Mac bot to take over'); step(4, 'done');
     if (!dokployConfigured) return step(5, 'done', 'left running as a standby');
-    step(5, 'doing'); await dokploy('POST', 'compose.stop', { composeId: await composeId() }); step(5, 'done');
+    step(5, 'doing'); await dokployPower('stop'); step(5, 'done');
   });
 }
 
@@ -178,7 +195,7 @@ function handBackJob() {
   ], async (step) => {
     if (dokployConfigured) {
       step(0, 'doing');
-      if ((await dokployState()) !== 'running') await dokploy('POST', 'compose.start', { composeId: await composeId() });
+      if ((await dokployState()) !== 'running') await dokployPower('start');
       step(0, 'done');
       step(1, 'doing'); await waitFor(standbyIs(PRIMARY_SIDE), 420_000, 'the Dokploy bot to be ready'); step(1, 'done');
     } else { step(0, 'done', 'assumed running'); step(1, 'done'); }
@@ -238,7 +255,7 @@ const server = http.createServer(async (req, res) => {
         // Only while this Mac demonstrably holds the lease — never stop the side that is actually running the bot.
         if (!dokployConfigured) return send(res, 400, { error: 'Dokploy API is not configured in .env.local' });
         if (!(await holderIs(LOCAL_SIDE)())) return send(res, 409, { error: 'The Mac bot is not the running holder — not stopping Dokploy' });
-        await dokploy('POST', 'compose.stop', { composeId: await composeId() });
+        await dokployPower('stop');
         return send(res, 200, { ok: true, message: 'Dokploy stack stopped.' });
       }
       if (url.pathname === '/api/cleanup-local') {
